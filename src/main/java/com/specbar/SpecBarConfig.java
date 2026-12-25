@@ -27,21 +27,21 @@ public interface SpecBarConfig extends Config
 
     @ConfigSection(
         name = "Hover Colors",
-        description = "Customize the colors for hover state",
+        description = "Colors for the hover state, used when Color Preset is Custom",
         position = 2
     )
     String hoverColorsSection = "hoverColors";
 
     @ConfigSection(
         name = "Click Colors",
-        description = "Customize colors for click state",
-        position = 2
+        description = "Colors for the click state, used when Color Preset is Custom",
+        position = 3
     )
     String clickColorsSection = "clickColors";
 
     @ConfigSection(
-        name = "Idle State",
-        description = "Persistent border when not hovering or clicking",
+        name = "Idle Colors",
+        description = "Colors for the idle border, used when Color Preset is Custom",
         position = 4
     )
     String idleStateSection = "idleState";
@@ -49,7 +49,7 @@ public interface SpecBarConfig extends Config
     @ConfigItem(
         keyName = "colorPreset",
         name = "Color Preset",
-        description = "Choose from pre-configured color themes for all states",
+        description = "A color theme for all states. Custom uses the colors you pick in the sections below",
         section = colorPresetsSection,
         position = 0
     )
@@ -198,8 +198,6 @@ public interface SpecBarConfig extends Config
     {
         return new Color(128, 128, 128, 100); // Light gray with low opacity for subtle indication
     }
-
-
 
     enum ColorPreset
     {

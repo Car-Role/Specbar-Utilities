@@ -8,18 +8,22 @@ Enhances the Specbar to accurately display the clickbox, instantly show if your 
 
 Normally you have to wait until the next tick to know if you clicked the specbar, this plugin fixes that
 
+If you equip a shield with its own special attack, such as the Rondache, the game shows two bars. Both get the hover effect and the idle border. The click effect follows your weapon's special attack.
+
 ## Configuration
 
-The plugin provides several customization options in the RuneLite settings panel:
+### Color Presets
+- **Color Preset**: Pick a ready-made theme, or Custom to use your own colors. A preset never changes your own colors.
 
 ### Visual Effects
-- **Enable Hover Effect**: Toggle hover state visual feedback
-- **Enable Click Effect**: Toggle click state visual feedback
-- **Effect Opacity**: Adjust transparency (10-255)
+- **Enable Hover Effect**: Highlight the bar while your mouse is over it (default: on)
+- **Enable Click Effect**: Highlight the bar as soon as you click it, and while your special attack is on (default: on)
+- **Enable Idle Border**: Keep a border around the bar the rest of the time (default: off)
+- **Hide Spec Bar Text**: Remove the text from the bar (default: off)
+- **Border Without Spec Weapon**: Draw the idle border where the bar would be when you have no special attack (default: off)
 
-### Colors
-- **Hover Color**: Customize the color shown when hovering (default: Yellow)
-- **Click Color**: Customize the color shown when clicking (default: Green)
+### Hover, Click and Idle Colors
+- An area color and a border color for each state, used when Color Preset is Custom. Opacity is part of each color.
 
 ## License
 

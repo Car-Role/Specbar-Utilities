@@ -1,5 +1,6 @@
 package com.specbar;
 
+import net.runelite.api.gameval.InterfaceID;
 import org.junit.Test;
 import java.awt.Color;
 
@@ -51,18 +52,6 @@ public class SpecBarPluginTest
     }
 
     @Test
-    public void testOverlayClassExists()
-    {
-        // Simple test to verify overlay class structure exists
-        try {
-            Class<?> overlayClass = Class.forName("com.specbar.SpecBarOverlay");
-            assertNotNull("SpecBarOverlay class should exist", overlayClass);
-        } catch (ClassNotFoundException e) {
-            fail("SpecBarOverlay class should be found and loadable");
-        }
-    }
-
-    @Test
     public void testPluginDescriptor()
     {
         // Verify the plugin has the required RuneLite plugin descriptor
@@ -88,5 +77,56 @@ public class SpecBarPluginTest
         // Once the prediction expires, the server's spec state is shown
         assertTrue(SpecBarPlugin.resolveClickState(true, false, now, now));
         assertFalse(SpecBarPlugin.resolveClickState(false, true, now - 1, now));
+    }
+
+    @Test
+    public void testPresetLeavesCustomColorsAlone()
+    {
+        SpecBarConfig custom = new SpecBarConfig() {};
+        assertEquals(custom.hoverAreaColor(), ColorPalette.of(custom).getHoverArea());
+
+        SpecBarConfig preset = new SpecBarConfig()
+        {
+            @Override
+            public ColorPreset colorPreset()
+            {
+                return ColorPreset.WARM_ORANGE;
+            }
+        };
+        assertEquals(new Color(255, 165, 0, 120), ColorPalette.of(preset).getHoverArea());
+        assertEquals(custom.hoverAreaColor(), preset.hoverAreaColor());
+    }
+
+    @Test
+    public void testEveryPresetHasColors()
+    {
+        for (SpecBarConfig.ColorPreset preset : SpecBarConfig.ColorPreset.values())
+        {
+            assertEquals(preset == SpecBarConfig.ColorPreset.CUSTOM, ColorPalette.forPreset(preset) == null);
+        }
+    }
+
+    @Test
+    public void testSpecToggleClicks()
+    {
+        // The bar itself, whatever its text, and the minimap orb
+        assertTrue(SpecBarPlugin.isSpecToggle("Use", "", SpecBar.FULL));
+        assertTrue(SpecBarPlugin.isSpecToggle("Use", "", SpecBar.MAINHAND));
+        assertTrue(SpecBarPlugin.isSpecToggle("Use", "Special Attack", null));
+        // The shield's bar has its own charge
+        assertFalse(SpecBarPlugin.isSpecToggle("Use", "Special Attack", SpecBar.OFFHAND));
+        // Closing a menu, or using an item
+        assertFalse(SpecBarPlugin.isSpecToggle("Cancel", "", null));
+        assertFalse(SpecBarPlugin.isSpecToggle("Use", "Knife", null));
+    }
+
+    @Test
+    public void testComponentsBelongToOneBar()
+    {
+        assertEquals(SpecBar.FULL, SpecBar.ofComponent(InterfaceID.CombatInterface.SPECIAL_ATTACK));
+        assertEquals(SpecBar.MAINHAND, SpecBar.ofComponent(InterfaceID.CombatInterface.SP_ICON_MAINHAND));
+        assertEquals(SpecBar.OFFHAND, SpecBar.ofComponent(InterfaceID.CombatInterface.CURRENTENERGY_COLOUR_OFFHAND));
+        assertNull(SpecBar.ofComponent(InterfaceID.CombatInterface.RETALIATE));
+        assertNull(SpecBar.ofComponent(0));
     }
 }
