@@ -13,10 +13,9 @@ import net.runelite.api.Point;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.ClientTick;
 import net.runelite.api.events.MenuOptionClicked;
-import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.events.PostClientTick;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -36,7 +35,6 @@ public class SpecBarPlugin extends Plugin
 {
     private static final String CONFIG_GROUP = "specbar";
     private static final String PRESET_MIGRATED_KEY = "presetMigrated";
-    private static final int COMBAT_INTERFACE = WidgetUtil.componentToInterface(InterfaceID.CombatInterface.UNIVERSE);
 
     private static final long HOVER_SUPPRESS_DURATION_MS = 300; // Suppress hover for 300ms after click clear
     private static final long PREDICTION_WINDOW_MS = 1200; // ~2 game ticks
@@ -59,8 +57,7 @@ public class SpecBarPlugin extends Plugin
     @Inject
     private SpecBarOverlay specBarOverlay;
 
-    // The bar under the mouse, or null
-    private SpecBar mouseOverBar;
+    // The bar to show the hover effect on, or null
     @Getter
     private SpecBar hoveredBar;
     private long lastClickClearTime = 0;
@@ -88,7 +85,6 @@ public class SpecBarPlugin extends Plugin
         clientThread.invoke(() ->
         {
             restoreText();
-            mouseOverBar = null;
             hoveredBar = null;
             specArmed = false;
             predictionExpiresAt = 0;
@@ -112,9 +108,15 @@ public class SpecBarPlugin extends Plugin
             lastClickClearTime = now;
         }
 
-        mouseOverBar = findBarUnderMouse();
-        hoveredBar = now - lastClickClearTime < HOVER_SUPPRESS_DURATION_MS ? null : mouseOverBar;
+        hoveredBar = now - lastClickClearTime < HOVER_SUPPRESS_DURATION_MS ? null : findBarUnderMouse();
+    }
 
+    /**
+     * After the game's own scripts have run, so text they just wrote is hidden before it is drawn
+     */
+    @Subscribe
+    public void onPostClientTick(PostClientTick event)
+    {
         if (config.hideSpecBarText())
         {
             hideText();
@@ -130,13 +132,22 @@ public class SpecBarPlugin extends Plugin
         Point mouse = client.getMouseCanvasPosition();
         for (SpecBar bar : SpecBar.values())
         {
-            Rectangle bounds = getBounds(bar);
-            if (bounds != null && bounds.contains(mouse.getX(), mouse.getY()))
+            // Any part of the bar counts, because the part that is drawn on may be smaller
+            // than the part that can be clicked
+            if (getBounds(bar) != null
+                && (contains(bar.getBarComponent(), mouse)
+                || bar.getOtherComponents().stream().anyMatch(component -> contains(component, mouse))))
             {
                 return bar;
             }
         }
         return null;
+    }
+
+    private boolean contains(int component, Point mouse)
+    {
+        Widget widget = client.getWidget(component);
+        return widget != null && !widget.isHidden() && widget.contains(mouse);
     }
 
     /**
@@ -189,25 +200,24 @@ public class SpecBarPlugin extends Plugin
     @Subscribe
     public void onMenuOptionClicked(MenuOptionClicked event)
     {
-        boolean onCombatTab = WidgetUtil.componentToInterface(event.getParam1()) == COMBAT_INTERFACE;
-        if (isSpecToggle(event.getMenuOption(), Text.removeTags(event.getMenuTarget()), onCombatTab, mouseOverBar))
+        if (isSpecToggle(event.getMenuOption(), Text.removeTags(event.getMenuTarget()), SpecBar.ofComponent(event.getParam1())))
         {
             predictToggle();
         }
     }
 
     /**
-     * Whether a menu click switches the player's special attack on or off. The bar's own
-     * click has to be a combat tab action: an entry of a menu that merely opened on top of
-     * the bar, or its Cancel entry, does not count. The minimap orb is matched by name.
+     * Whether a menu click switches the player's special attack on or off. Goes by what was
+     * clicked and not by where the mouse is, because a menu can lie on top of the bar.
+     *
+     * @param bar the bar that was clicked, or null. The minimap orb is matched by name.
      */
-    static boolean isSpecToggle(String option, String target, boolean onCombatTab, SpecBar mouseOverBar)
+    static boolean isSpecToggle(String option, String target, SpecBar bar)
     {
-        if (onCombatTab && mouseOverBar != null)
+        if (bar != null)
         {
-            return mouseOverBar.isFollowsSpecState();
+            return bar.isFollowsSpecState();
         }
-
         return ("Use".equals(option) || "Activate".equals(option)) && "Special Attack".equals(target);
     }
 

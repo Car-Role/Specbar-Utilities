@@ -1,5 +1,6 @@
 package com.specbar;
 
+import net.runelite.api.gameval.InterfaceID;
 import org.junit.Test;
 import java.awt.Color;
 
@@ -108,14 +109,24 @@ public class SpecBarPluginTest
     @Test
     public void testSpecToggleClicks()
     {
-        // The bar itself, and the minimap orb
-        assertTrue(SpecBarPlugin.isSpecToggle("Use", "Special Attack", true, SpecBar.FULL));
-        assertTrue(SpecBarPlugin.isSpecToggle("Use", "", true, SpecBar.MAINHAND));
-        assertTrue(SpecBarPlugin.isSpecToggle("Use", "Special Attack", false, null));
+        // The bar itself, whatever its text, and the minimap orb
+        assertTrue(SpecBarPlugin.isSpecToggle("Use", "", SpecBar.FULL));
+        assertTrue(SpecBarPlugin.isSpecToggle("Use", "", SpecBar.MAINHAND));
+        assertTrue(SpecBarPlugin.isSpecToggle("Use", "Special Attack", null));
         // The shield's bar has its own charge
-        assertFalse(SpecBarPlugin.isSpecToggle("Use", "Special Attack", true, SpecBar.OFFHAND));
-        // Closing a menu, or using an item, while the mouse is over the bar
-        assertFalse(SpecBarPlugin.isSpecToggle("Cancel", "", false, SpecBar.FULL));
-        assertFalse(SpecBarPlugin.isSpecToggle("Use", "Knife", false, SpecBar.FULL));
+        assertFalse(SpecBarPlugin.isSpecToggle("Use", "Special Attack", SpecBar.OFFHAND));
+        // Closing a menu, or using an item
+        assertFalse(SpecBarPlugin.isSpecToggle("Cancel", "", null));
+        assertFalse(SpecBarPlugin.isSpecToggle("Use", "Knife", null));
+    }
+
+    @Test
+    public void testComponentsBelongToOneBar()
+    {
+        assertEquals(SpecBar.FULL, SpecBar.ofComponent(InterfaceID.CombatInterface.SPECIAL_ATTACK));
+        assertEquals(SpecBar.MAINHAND, SpecBar.ofComponent(InterfaceID.CombatInterface.SP_ICON_MAINHAND));
+        assertEquals(SpecBar.OFFHAND, SpecBar.ofComponent(InterfaceID.CombatInterface.CURRENTENERGY_COLOUR_OFFHAND));
+        assertNull(SpecBar.ofComponent(InterfaceID.CombatInterface.RETALIATE));
+        assertNull(SpecBar.ofComponent(0));
     }
 }
