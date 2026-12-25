@@ -1,17 +1,24 @@
 package com.specbar;
 
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.Stroke;
+import javax.inject.Inject;
 import net.runelite.api.Client;
+import net.runelite.api.Point;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
-import javax.inject.Inject;
-import java.awt.*;
-
 public class SpecBarOverlay extends Overlay
 {
+    private static final Stroke BORDER_STROKE = new BasicStroke(2);
+
     private final Client client;
     private final SpecBarPlugin plugin;
     private final SpecBarConfig config;
@@ -33,61 +40,51 @@ public class SpecBarOverlay extends Overlay
     @Override
     public Dimension render(Graphics2D graphics)
     {
-        Widget energyWidget = client.getWidget(InterfaceID.CombatInterface.CURRENTENERGY_COLOUR);
-        if (energyWidget == null)
+        ColorPalette colors = ColorPalette.of(config);
+        boolean anyBarShown = false;
+        for (SpecBar bar : SpecBar.values())
         {
-            return null;
+            Rectangle bounds = plugin.getBounds(bar);
+            if (bounds == null)
+            {
+                continue;
+            }
+
+            anyBarShown = true;
+            if (bar == SpecBar.FULL)
+            {
+                rememberBarOffset(bounds);
+            }
+            renderBar(graphics, bar, bounds, colors);
         }
 
-        Widget combatTab = client.getWidget(InterfaceID.CombatInterface.UNIVERSE);
-        if (energyWidget.isHidden())
+        if (!anyBarShown && config.showBorderWithoutSpecWeapon())
         {
-            renderBorderWithoutSpecWeapon(graphics, energyWidget, combatTab);
-            return null;
+            renderBorderWithoutSpecWeapon(graphics, colors);
         }
-
-        Rectangle bounds = energyWidget.getBounds();
-        if (bounds == null)
-        {
-            return null;
-        }
-        rememberBarOffset(bounds, combatTab);
-
-        // Check if any effect should be rendered
-        boolean hasClickEffect = plugin.isClicked();
-        boolean hasHoverEffect = plugin.isHovering();
-        boolean hasIdleEffect = plugin.isIdleBorderEnabled() && !hasClickEffect && !hasHoverEffect;
-        
-        // Early exit if no effects are active
-        if (!hasClickEffect && !hasHoverEffect && !hasIdleEffect)
-        {
-            return null;
-        }
-
-        // Create a graphics context only when needed
-        Graphics2D g2d = (Graphics2D) graphics.create();
-        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-        // Render effects in priority order: Click > Hover > Idle
-        if (hasClickEffect)
-        {
-            renderEffect(g2d, bounds, plugin.getClickAreaColor(), plugin.getClickBorderColor());
-        }
-        else if (hasHoverEffect)
-        {
-            renderEffect(g2d, bounds, plugin.getHoverAreaColor(), plugin.getHoverBorderColor());
-        }
-        else if (hasIdleEffect)
-        {
-            renderEffect(g2d, bounds, plugin.getIdleAreaColor(), plugin.getIdleBorderColor());
-        }
-
-        g2d.dispose();
         return null;
     }
 
-    private void rememberBarOffset(Rectangle bounds, Widget combatTab)
+    // Priority order: Click > Hover > Idle
+    private void renderBar(Graphics2D graphics, SpecBar bar, Rectangle bounds, ColorPalette colors)
     {
+        if (config.enableClickEffect() && bar.isFollowsSpecState() && plugin.isSpecActive())
+        {
+            renderEffect(graphics, bounds, colors.getClickArea(), colors.getClickBorder());
+        }
+        else if (config.enableHoverEffect() && plugin.getHoveredBar() == bar)
+        {
+            renderEffect(graphics, bounds, colors.getHoverArea(), colors.getHoverBorder());
+        }
+        else if (config.enableIdleBorder())
+        {
+            renderEffect(graphics, bounds, colors.getIdleArea(), colors.getIdleBorder());
+        }
+    }
+
+    private void rememberBarOffset(Rectangle bounds)
+    {
+        Widget combatTab = client.getWidget(InterfaceID.CombatInterface.UNIVERSE);
         if (combatTab == null || combatTab.isHidden())
         {
             return;
@@ -96,39 +93,36 @@ public class SpecBarOverlay extends Overlay
         lastBarOffset = new Rectangle(bounds.x - tab.x, bounds.y - tab.y, bounds.width, bounds.height);
     }
 
-    private void renderBorderWithoutSpecWeapon(Graphics2D graphics, Widget energyWidget, Widget combatTab)
+    private void renderBorderWithoutSpecWeapon(Graphics2D graphics, ColorPalette colors)
     {
-        if (!config.showBorderWithoutSpecWeapon() || combatTab == null || combatTab.isHidden())
+        Widget combatTab = client.getWidget(InterfaceID.CombatInterface.UNIVERSE);
+        Widget barWidget = client.getWidget(SpecBar.FULL.getBarComponent());
+        if (combatTab == null || combatTab.isHidden() || barWidget == null)
         {
             return;
         }
 
-        Rectangle bounds = barBoundsWhileHidden(energyWidget, combatTab);
-        if (bounds == null || bounds.isEmpty())
+        Rectangle bounds = barBoundsWhileHidden(barWidget, combatTab);
+        if (bounds != null && !bounds.isEmpty())
         {
-            return;
+            renderEffect(graphics, bounds, colors.getIdleArea(), colors.getIdleBorder());
         }
-
-        Graphics2D g2d = (Graphics2D) graphics.create();
-        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        renderEffect(g2d, bounds, plugin.getIdleAreaColor(), plugin.getIdleBorderColor());
-        g2d.dispose();
     }
 
-    private Rectangle barBoundsWhileHidden(Widget energyWidget, Widget combatTab)
+    private Rectangle barBoundsWhileHidden(Widget barWidget, Widget combatTab)
     {
         Rectangle tab = combatTab.getBounds();
         if (lastBarOffset != null)
         {
             return new Rectangle(tab.x + lastBarOffset.x, tab.y + lastBarOffset.y,
-                    lastBarOffset.width, lastBarOffset.height);
+                lastBarOffset.width, lastBarOffset.height);
         }
 
         // No spec weapon equipped yet this session: resolve the bar's position from its
         // layout offsets up to the first visible ancestor.
         int x = 0;
         int y = 0;
-        Widget w = energyWidget;
+        Widget w = barWidget;
         while (w != null && w.isHidden())
         {
             x += w.getRelativeX();
@@ -139,32 +133,21 @@ public class SpecBarOverlay extends Overlay
         {
             return null;
         }
-        net.runelite.api.Point origin = w.getCanvasLocation();
+        Point origin = w.getCanvasLocation();
         if (origin == null)
         {
             return null;
         }
-        return new Rectangle(origin.getX() + x, origin.getY() + y, energyWidget.getWidth(), energyWidget.getHeight());
+        return new Rectangle(origin.getX() + x, origin.getY() + y, barWidget.getWidth(), barWidget.getHeight());
     }
 
-    private void renderEffect(Graphics2D g2d, Rectangle bounds, 
-                             Color areaColor, Color borderColor)
+    private static void renderEffect(Graphics2D graphics, Rectangle bounds, Color areaColor, Color borderColor)
     {
-        // Draw area fill (color already includes opacity from @Alpha annotation)
-        g2d.setColor(areaColor);
-        g2d.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+        graphics.setColor(areaColor);
+        graphics.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
 
-        // Draw border (color already includes opacity from @Alpha annotation)
-        g2d.setColor(borderColor);
-        g2d.setStroke(new BasicStroke(2));
-        g2d.drawRect(bounds.x, bounds.y, bounds.width - 1, bounds.height - 1);
-    }
-    
-    private void renderIdleBorder(Graphics2D g2d, Rectangle bounds, Color borderColor)
-    {
-        // Draw only border for idle state (no area fill)
-        g2d.setColor(borderColor);
-        g2d.setStroke(new BasicStroke(1)); // Thinner stroke for subtle idle indication
-        g2d.drawRect(bounds.x, bounds.y, bounds.width - 1, bounds.height - 1);
+        graphics.setColor(borderColor);
+        graphics.setStroke(BORDER_STROKE);
+        graphics.drawRect(bounds.x, bounds.y, bounds.width - 1, bounds.height - 1);
     }
 }

@@ -51,18 +51,6 @@ public class SpecBarPluginTest
     }
 
     @Test
-    public void testOverlayClassExists()
-    {
-        // Simple test to verify overlay class structure exists
-        try {
-            Class<?> overlayClass = Class.forName("com.specbar.SpecBarOverlay");
-            assertNotNull("SpecBarOverlay class should exist", overlayClass);
-        } catch (ClassNotFoundException e) {
-            fail("SpecBarOverlay class should be found and loadable");
-        }
-    }
-
-    @Test
     public void testPluginDescriptor()
     {
         // Verify the plugin has the required RuneLite plugin descriptor
@@ -88,5 +76,46 @@ public class SpecBarPluginTest
         // Once the prediction expires, the server's spec state is shown
         assertTrue(SpecBarPlugin.resolveClickState(true, false, now, now));
         assertFalse(SpecBarPlugin.resolveClickState(false, true, now - 1, now));
+    }
+
+    @Test
+    public void testPresetLeavesCustomColorsAlone()
+    {
+        SpecBarConfig custom = new SpecBarConfig() {};
+        assertEquals(custom.hoverAreaColor(), ColorPalette.of(custom).getHoverArea());
+
+        SpecBarConfig preset = new SpecBarConfig()
+        {
+            @Override
+            public ColorPreset colorPreset()
+            {
+                return ColorPreset.WARM_ORANGE;
+            }
+        };
+        assertEquals(new Color(255, 165, 0, 120), ColorPalette.of(preset).getHoverArea());
+        assertEquals(custom.hoverAreaColor(), preset.hoverAreaColor());
+    }
+
+    @Test
+    public void testEveryPresetHasColors()
+    {
+        for (SpecBarConfig.ColorPreset preset : SpecBarConfig.ColorPreset.values())
+        {
+            assertEquals(preset == SpecBarConfig.ColorPreset.CUSTOM, ColorPalette.forPreset(preset) == null);
+        }
+    }
+
+    @Test
+    public void testSpecToggleClicks()
+    {
+        // The bar itself, and the minimap orb
+        assertTrue(SpecBarPlugin.isSpecToggle("Use", "Special Attack", true, SpecBar.FULL));
+        assertTrue(SpecBarPlugin.isSpecToggle("Use", "", true, SpecBar.MAINHAND));
+        assertTrue(SpecBarPlugin.isSpecToggle("Use", "Special Attack", false, null));
+        // The shield's bar has its own charge
+        assertFalse(SpecBarPlugin.isSpecToggle("Use", "Special Attack", true, SpecBar.OFFHAND));
+        // Closing a menu, or using an item, while the mouse is over the bar
+        assertFalse(SpecBarPlugin.isSpecToggle("Cancel", "", false, SpecBar.FULL));
+        assertFalse(SpecBarPlugin.isSpecToggle("Use", "Knife", false, SpecBar.FULL));
     }
 }
