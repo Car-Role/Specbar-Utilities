@@ -46,6 +46,13 @@ public interface SpecBarConfig extends Config
     )
     String idleStateSection = "idleState";
 
+    @ConfigSection(
+        name = "Granite Maul",
+        description = "Show how the granite maul's special attack responds to your clicks. Only active while one is equipped",
+        position = 5
+    )
+    String graniteMaulSection = "graniteMaul";
+
     @ConfigItem(
         keyName = "colorPreset",
         name = "Color Preset",
@@ -197,6 +204,94 @@ public interface SpecBarConfig extends Config
     default Color idleBorderColor()
     {
         return new Color(128, 128, 128, 100); // Light gray with low opacity for subtle indication
+    }
+
+    // Granite Maul Settings
+    @ConfigItem(
+        keyName = "graniteMaulMode",
+        name = "Granite Maul Mode",
+        description = "Turns on everything in this section while a granite maul is equipped",
+        section = graniteMaulSection,
+        position = 0
+    )
+    default boolean graniteMaulMode()
+    {
+        return true;
+    }
+
+    @ConfigItem(
+        keyName = "graniteMaulLabel",
+        name = "State On Bar",
+        description = "Write on the bar whether it is off, or has one or two special attacks ready",
+        section = graniteMaulSection,
+        position = 1
+    )
+    default boolean graniteMaulLabel()
+    {
+        return true;
+    }
+
+    @ConfigItem(
+        keyName = "graniteMaulMarkers",
+        name = "Energy Markers",
+        description = "Mark the energy needed for each special attack: 60%, or 50% and 100% with the ornate handle",
+        section = graniteMaulSection,
+        position = 2
+    )
+    default boolean graniteMaulMarkers()
+    {
+        return true;
+    }
+
+    @ConfigItem(
+        keyName = "graniteMaulResult",
+        name = "Last Clicks Panel",
+        description = "Show which game ticks your last clicks landed on, and how many special attacks fired",
+        section = graniteMaulSection,
+        position = 3
+    )
+    default boolean graniteMaulResult()
+    {
+        return true;
+    }
+
+    @Alpha
+    @ConfigItem(
+        keyName = "graniteMaulDoubleAreaColor",
+        name = "Double Area Color",
+        description = "Color and opacity for the area fill while two special attacks are ready",
+        section = graniteMaulSection,
+        position = 4
+    )
+    default Color graniteMaulDoubleAreaColor()
+    {
+        return new Color(200, 0, 255, 100);
+    }
+
+    @Alpha
+    @ConfigItem(
+        keyName = "graniteMaulDoubleBorderColor",
+        name = "Double Border Color",
+        description = "Color and opacity for the border while two special attacks are ready",
+        section = graniteMaulSection,
+        position = 5
+    )
+    default Color graniteMaulDoubleBorderColor()
+    {
+        return new Color(230, 120, 255, 255);
+    }
+
+    @Alpha
+    @ConfigItem(
+        keyName = "graniteMaulMarkerColor",
+        name = "Marker Color",
+        description = "Color and opacity for the energy markers",
+        section = graniteMaulSection,
+        position = 6
+    )
+    default Color graniteMaulMarkerColor()
+    {
+        return new Color(255, 255, 255, 200);
     }
 
     enum ColorPreset
